@@ -20,9 +20,6 @@ from typing import Dict, Optional, Tuple
 import numpy as np
 
 
-# ---------------------------------------------------------------------------
-# Softmax & Calibration Helpers
-# ---------------------------------------------------------------------------
 def softmax_np(logits: np.ndarray) -> np.ndarray:
     x = logits.astype(np.float32)
     x = x - np.max(x, axis=-1, keepdims=True)
@@ -46,9 +43,6 @@ def calc_ece(logits: np.ndarray, labels: np.ndarray, n_bins: int = 10) -> float:
     return ece * 100.0
 
 
-# ---------------------------------------------------------------------------
-# Halting Rules (1-indexed step outputs in 1..T_cap)
-# ---------------------------------------------------------------------------
 def halt_fixed(n_samples: int, step: int) -> np.ndarray:
     return np.full(n_samples, step, dtype=np.int32)
 

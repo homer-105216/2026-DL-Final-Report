@@ -67,7 +67,6 @@ class FinalProjectData:
         self.train_transform = T.Compose([T.RandomCrop(32, padding=4), T.RandomHorizontalFlip(), normalize])
         self.eval_transform = normalize
 
-    # ---------- 乾淨資料 ----------
     def train_set(self):
         return NumpyImageDataset(self.x_train, self.y_train, self.train_transform)
 
@@ -77,7 +76,6 @@ class FinalProjectData:
     def test_set(self):
         return NumpyImageDataset(self.x_test, self.y_test, self.eval_transform)
 
-    # ---------- CIFAR-10-C ----------
     def cifar10c(self, name, severity, allow_test=False):
         if name not in self.corruption_id or name == "clean":
             raise KeyError(f"未知的雜訊：{name}")
@@ -101,7 +99,6 @@ class FinalProjectData:
             for s in range(1, 6):
                 yield name, self.corruption_id[name], s, self.cifar10c(name, s, allow_test=allow_test)
 
-    # ---------- DataLoader ----------
     @staticmethod
     def make_loader(ds, batch_size=128, shuffle=False, num_workers=2, drop_last=False):
         return DataLoader(ds, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers,

@@ -63,7 +63,6 @@ class PreActBlock(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         out = F.relu(self.norm1(x))
-        # 當有降採樣或通道數改變時，shortcut 從 pre-activated 特徵分支（標準 Pre-Act ResNet 做法）
         shortcut = self.shortcut(out) if not isinstance(self.shortcut, nn.Identity) else x
         out = self.conv1(out)
         out = self.conv2(F.relu(self.norm2(out)))
@@ -197,10 +196,8 @@ class RecurrentDepthNet(nn.Module):
         self.use_recall = use_recall
         self.use_act = use_act
 
-        # 前段網路（Stem + Stage 1 + Stage 2 + 轉換層）
         self.front = FrontNet(c=c, norm_type=self.front_norm, groups=groups)
 
-        # Stage 3：權重共享 (shared) 或 展開不共享 (unrolled)
         if self.mode == "shared":
             self.shared = SharedBlock(
                 c=c,
@@ -210,7 +207,6 @@ class RecurrentDepthNet(nn.Module):
                 use_recall=use_recall,
             )
         elif self.mode == "unrolled":
-            # 展開式 CNN：每個區塊獨立，各自只需 1 組正規化
             block_norm = "bn" if self.stage3_norm in ("per_step_bn", "shared_bn") else "gn"
             self.blocks = nn.ModuleList(
                 [
@@ -227,7 +223,6 @@ class RecurrentDepthNet(nn.Module):
         else:
             raise ValueError(f"不支援的 mode: {mode}（請使用 'shared' 或 'unrolled'）")
 
-        # R3：分類頭前的正規化（若為 A3a per_step_bn 亦支援每步一組或共用 GN）
         if self.stage3_norm == "per_step_bn":
             self.final_norm_list = nn.ModuleList(
                 [nn.BatchNorm2d(c) for _ in range(max_bn_steps)]
@@ -237,7 +232,6 @@ class RecurrentDepthNet(nn.Module):
 
         self.head = nn.Linear(c, num_classes)
 
-        # H3 (ACT)：兩層 MLP（每層 64 個隱藏單元，3.2 節）
         if self.use_act:
             self.act_head = nn.Sequential(
                 nn.Linear(c, 64),

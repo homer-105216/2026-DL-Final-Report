@@ -273,29 +273,26 @@ def run_gate_checks(eval_res: Dict[str, object], t_max: int = 8) -> Dict[str, ob
     g3_drop = acc_tmax - acc_t16
     g3_pass = (not has_nan) and (g3_drop <= 5.0)
 
-    print("\n" + "=" * 72)
-    print("📋 【閘門檢查報告 (Pilot Gate Checks G1 ~ G3)】")
-    print("=" * 72)
-    print(f"{'Step (t)':>8} | {'Val Acc (%)':>12} | {'Mean δ_t':>12} | {'Mean ||s_t||':>12}")
+    print("\n[Gate Checks G1 - G3]")
+    print(f"{'Step (t)':>8} | {'Val Acc (%)':>12} | {'Mean delta_t':>12} | {'Mean ||s_t||':>12}")
     print("-" * 52)
     for i in range(len(acc)):
         marker = " <-- T_max" if (i + 1) == t_max else ""
         print(f"{i + 1:>8d} | {acc[i]:>11.2f}% | {delta[i]:>12.5f} | {norms[i]:>12.2f}{marker}")
-    print("-" * 72)
+    print("-" * 52)
     print(
-        f"[G1 狀態收斂與範數穩定] {'✅ PASS' if g1_pass else '⚠️ CHECK'}: "
-        f"δ_1={d1:.4f} -> δ_{t_max}={dtmax:.4f} (比值 {dtmax / max(1e-8, d1):.2f}), "
+        f"G1 ({'PASS' if g1_pass else 'CHECK'}): "
+        f"delta_1={d1:.4f} -> delta_{t_max}={dtmax:.4f} (ratio {dtmax / max(1e-8, d1):.2f}), "
         f"||s_{t_max}||/||s_1||={norm_ratio:.2f}"
     )
     print(
-        f"[G2 多想確實提升準確率] {'✅ PASS' if g2_pass else '⚠️ CHECK'}: "
-        f"Acc(T=1)={acc_t1:.2f}% -> Acc(T={t_max})={acc_tmax:.2f}% (提升 {g2_diff:+.2f}%)"
+        f"G2 ({'PASS' if g2_pass else 'CHECK'}): "
+        f"Acc(T=1)={acc_t1:.2f}% -> Acc(T={t_max})={acc_tmax:.2f}% (gain {g2_diff:+.2f}%)"
     )
     print(
-        f"[G3 T=16 外推穩定度]   {'✅ PASS' if g3_pass else '⚠️ CHECK'}: "
-        f"has_nan={has_nan}, Acc(T=16)={acc_t16:.2f}% (相較 T={t_max} 變化 {-g3_drop:+.2f}%)"
+        f"G3 ({'PASS' if g3_pass else 'CHECK'}): "
+        f"has_nan={has_nan}, Acc(T=16)={acc_t16:.2f}% (delta vs T={t_max}: {-g3_drop:+.2f}%)\n"
     )
-    print("=" * 72 + "\n")
 
     return {
         "G1_pass": bool(g1_pass),
@@ -370,22 +367,16 @@ def export_eval_npz(
             sev_list.append(np.full(n, sev, dtype=np.uint8))
             split_list.append(np.full(n, split_id, dtype=np.uint8))
 
-    print(f"📦 開始匯出 {t_eval} 步中間結果至 {out_path} ...")
+    print(f"Exporting {t_eval}-step tensors to {out_path} ...")
     t0 = time.time()
 
-    # 1. 乾淨驗證集 (5,000 張) & 乾淨測試集 (10,000 張)
-    print("  -> [1/3] 評估乾淨驗證集 (5,000 張) 與乾淨測試集 (10,000 張)...")
     run_dataset(fp_data.val_set(), corr_id=0, sev=0, split_id=0, desc="val_clean")
     run_dataset(fp_data.test_set(), corr_id=0, sev=0, split_id=1, desc="test_clean")
 
-    # 2. 4 種驗證用雜訊 (4 x 5 x 10,000 = 200,000 張)
-    print("  -> [2/3] 評估 4 種驗證用雜訊 (val_corruptions, 200,000 張)...")
     for name, cid, s, ds in fp_data.iter_cifar10c(split="val", allow_test=False):
         run_dataset(ds, corr_id=cid, sev=s, split_id=2, desc=f"{name}_s{s}")
 
-    # 3. 15 種測試用雜訊 (15 x 5 x 10,000 = 750,000 張)
     if include_test_corruptions:
-        print("  -> [3/3] 評估 15 種標準測試雜訊 (test_corruptions, 750,000 張)...")
         for name, cid, s, ds in fp_data.iter_cifar10c(split="test", allow_test=True):
             run_dataset(ds, corr_id=cid, sev=s, split_id=2, desc=f"{name}_s{s}")
 
@@ -396,7 +387,7 @@ def export_eval_npz(
         "label": np.concatenate(label_list, axis=0),
         "corruption": np.concatenate(corr_list, axis=0),
         "severity": np.concatenate(sev_list, axis=0),
-        "split": np.concatenate(split_list, axis=0),  # 0=val_clean, 1=test_clean, 2=cifar10c
+        "split": np.concatenate(split_list, axis=0),
     }
     if halt_list:
         save_dict["halt"] = np.concatenate(halt_list, axis=0)
@@ -405,7 +396,7 @@ def export_eval_npz(
     np.savez_compressed(out_path, **save_dict)
     elapsed = time.time() - t0
     size_mb = out_path.stat().st_size / (1024 * 1024)
-    print(f"✅ 匯出完成！共 {len(save_dict['label'])} 張圖，檔案大小 {size_mb:.1f} MB，耗時 {elapsed / 60:.1f} 分鐘。")
+    print(f"Saved {out_path} ({len(save_dict['label'])} samples, {size_mb:.1f} MB, {elapsed / 60:.1f} min)")
 
 
 def _md5sum(path: Path, chunk: int = 8 << 20) -> str:
@@ -457,41 +448,35 @@ def ensure_data_ready(data_root: Path, project_dir: Path, meta_file: str, need_c
         cached_archive = cache_dir / filename
 
         if not _is_verified(cached_archive, expected_md5):
-            print(f"⬇️  正在下載 {filename} 至雲端快取 {cached_archive} ...")
+            print(f"Downloading {filename} to {cached_archive} ...")
             tmp_archive = cached_archive.with_name(filename + ".part")
             urllib.request.urlretrieve(url, tmp_archive)
             got_md5 = _md5sum(tmp_archive)
             if got_md5 != expected_md5:
                 tmp_archive.unlink(missing_ok=True)
-                raise RuntimeError(f"{filename} MD5 驗證失敗 (得到 {got_md5}，預期 {expected_md5})")
+                raise RuntimeError(f"{filename} MD5 mismatch (got {got_md5}, expected {expected_md5})")
             tmp_archive.replace(cached_archive)
             cached_archive.with_name(filename + ".md5ok").write_text(
                 json.dumps({"md5": expected_md5, "size": cached_archive.stat().st_size}),
                 encoding="utf-8",
             )
-            print(f"✅ 下載並快取完成：{cached_archive}")
         else:
-            print(f"✓ 使用雲端快取壓縮檔：{cached_archive}")
+            print(f"Using cached archive: {cached_archive}")
 
-        print(f"📂 正在解壓縮 {filename} -> {data_root} ...")
+        print(f"Extracting {filename} -> {data_root} ...")
         with tarfile.open(cached_archive) as tar:
             if hasattr(tarfile, "data_filter"):
                 tar.extractall(data_root, filter="data")
             else:
                 tar.extractall(data_root)
-        print(f"✅ 解壓縮完成：{target_dir}")
 
-    # 1. 確保 CIFAR-10 已解壓至 data_root/cifar-10-batches-py
     fetch_and_extract("cifar10", "cifar-10-python.tar.gz", "cifar-10-batches-py")
 
-    # 2. 若需要匯出 .npz，確保 CIFAR-10-C 已解壓至 data_root/CIFAR-10-C
     if need_cifar10c:
         fetch_and_extract("cifar10c", "CIFAR-10-C.tar", "CIFAR-10-C")
 
-    # 3. 確保 splits/cifar10_train45k_val5k_seed0.npz 存在（若無則依相同 seed=0 自動產生）
     split_path = split_dir / meta["split_file"]
     if not split_path.exists():
-        print(f"⚙️  自動產生訓練/驗證切分索引檔：{split_path} (seed={meta['split_seed']})...")
         c10_dir = data_root / "cifar-10-batches-py"
         labels = []
         for i in range(1, 6):
@@ -510,13 +495,12 @@ def ensure_data_ready(data_root: Path, project_dir: Path, meta_file: str, need_c
         )
         train_idx = np.setdiff1d(np.arange(len(y_train_full)), val_idx)
         np.savez(split_path, train_idx=train_idx, val_idx=val_idx, seed=meta["split_seed"], label_md5=label_hash)
-        print(f"✅ 切分檔已產生：訓練集 {len(train_idx)} 張 / 驗證集 {len(val_idx)} 張")
+        print(f"Created split {split_path} (train={len(train_idx)}, val={len(val_idx)})")
 
 
 def build_dataloaders(args):
-    """載入真實 CIFAR-10 資料集，或於 --smoke_test 時建立隨機假資料。"""
     if args.smoke_test:
-        print("🧪 [Smoke Test 模式] 使用隨機合成假資料驗證訓練與評估管線...")
+        print("Running in smoke-test mode with synthetic tensors.")
         x_tr = torch.randn(64, 3, 32, 32)
         y_tr = torch.randint(0, 10, (64,))
         x_va = torch.randn(32, 3, 32, 32)
@@ -630,23 +614,16 @@ def main():
     exp_dir = Path(args.save_dir) / run_name
     exp_dir.mkdir(parents=True, exist_ok=True)
 
-    print("=" * 72)
-    print(f"🚀 啟動實驗: {run_name} | 裝置: {device} | AMP: {use_amp}")
-    print(f"📊 參數量: 總計 {total_params / 1e6:.2f}M (Stage 3: {stage3_params / 1e6:.2f}M)")
     print(
-        f"⚙️  設定: mode={cfg['mode']}, front_norm={cfg['front_norm']}, "
-        f"stage3_norm={cfg['stage3_norm']}, recall={cfg['use_recall']}, "
-        f"T_max={cfg['t_max']}, weights={cfg['loss_weights']}, λ={cfg['lam']}, γ={cfg['gamma']}, "
-        f"epochs={cfg['epochs']}"
+        f"[{run_name}] device={device} amp={use_amp} params={total_params / 1e6:.2f}M "
+        f"(stage3={stage3_params / 1e6:.2f}M) mode={cfg['mode']} "
+        f"T_max={cfg['t_max']} lam={cfg['lam']} gamma={cfg['gamma']} epochs={cfg['epochs']}"
     )
-    print("=" * 72)
 
-    # 2. 載入資料集
     fp_data, loaders = build_dataloaders(args)
     train_loader = loaders["train"]
     val_loader = loaders["val"]
 
-    # 3. 建立 Optimizer 與 GradScaler
     optimizer = torch.optim.SGD(
         model.parameters(),
         lr=args.lr,
@@ -655,7 +632,6 @@ def main():
     )
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
-    # 4. 檢查是否有可續傳的 Checkpoint
     last_ckpt_path = exp_dir / "last.pt"
     best_ckpt_path = exp_dir / "best.pt"
     history_path = exp_dir / "history.json"
@@ -666,7 +642,6 @@ def main():
     history: List[Dict[str, object]] = []
 
     if not args.no_resume and last_ckpt_path.exists() and not args.eval_only:
-        print(f"🔄 偵測到既有進度 {last_ckpt_path}，正在自動恢復訓練...")
         ckpt = torch.load(last_ckpt_path, map_location=device, weights_only=False)
         model.load_state_dict(ckpt["model"])
         optimizer.load_state_dict(ckpt["optimizer"])
@@ -676,9 +651,8 @@ def main():
         best_val_acc = ckpt.get("best_val_acc", 0.0)
         grad_clip_norm = ckpt.get("grad_clip_norm", args.grad_clip)
         history = ckpt.get("history", [])
-        print(f"✅ 已恢復至 Epoch {start_epoch}/{cfg['epochs']} (目前最佳驗證準確率: {best_val_acc:.2f}%)")
+        print(f"Resumed from {last_ckpt_path} at epoch {start_epoch}/{cfg['epochs']} (best_val={best_val_acc:.2f}%)")
 
-    # 5. 訓練迴圈
     total_epochs = cfg["epochs"]
     t_max = cfg["t_max"]
 
@@ -726,9 +700,7 @@ def main():
                     )
 
                 if torch.isnan(loss) or torch.isinf(loss):
-                    print(
-                        f"⚠️ [Epoch {epoch + 1}, Step {step_idx}] Loss 出現 NaN/Inf！略過此批次更新以保護權重..."
-                    )
+                    print(f"[Epoch {epoch + 1}, Step {step_idx}] Non-finite loss, skipping batch.")
                     continue
 
                 scaler.scale(loss).backward()
@@ -736,9 +708,7 @@ def main():
 
                 total_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=grad_clip_norm)
                 if torch.isnan(total_norm) or torch.isinf(total_norm):
-                    print(
-                        f"⚠️ [Epoch {epoch + 1}, Step {step_idx}] 梯度範數為 NaN/Inf ({total_norm})！略過此步更新..."
-                    )
+                    print(f"[Epoch {epoch + 1}, Step {step_idx}] Non-finite grad norm ({total_norm}), skipping step.")
                     optimizer.zero_grad(set_to_none=True)
                     scaler.update()
                     continue
@@ -761,17 +731,15 @@ def main():
                 correct_t1 += int((logits_all[0].detach().argmax(dim=1) == y).sum().item())
                 correct_tmax += int((logits_all[-1].detach().argmax(dim=1) == y).sum().item())
 
-            # R10 規範：前 5 個 epoch 監控梯度範數，若大部分步驟 (>50%) 被裁剪，自動放寬到 5.0
             clip_ratio = clipped_steps / max(1, steps_per_epoch)
             mean_grad_norm = float(np.mean(grad_norms_before_clip)) if grad_norms_before_clip else 0.0
             if epoch < 5 and clip_ratio > 0.5 and grad_clip_norm < 5.0:
                 print(
-                    f"⚠️ [Epoch {epoch + 1}] 裁剪比例達 {clip_ratio * 100:.1f}% "
-                    f"(平均梯度範數 {mean_grad_norm:.2f})，依 2.3 節規範自動將 grad_clip 放寬至 5.0"
+                    f"[Epoch {epoch + 1}] clip_ratio={clip_ratio * 100:.1f}% "
+                    f"(mean_norm={mean_grad_norm:.2f}); relaxing grad_clip to 5.0"
                 )
                 grad_clip_norm = 5.0
 
-            # 驗證集評估（平時展開 max(t_max, 8) 步，最後一個 epoch 或每 10 epoch 展開 16 步）
             eval_steps = 16 if ((epoch + 1) == total_epochs or (epoch + 1) % 10 == 0) else max(t_max, 8)
             val_res = evaluate_clean(model, val_loader, device, t_eval=eval_steps, use_amp=use_amp)
             val_acc_t1 = val_res["acc_per_step"][0]
@@ -834,39 +802,31 @@ def main():
 
             if epoch == 0:
                 est_hours = (epoch_time * total_epochs) / 3600.0
-                print(
-                    f"⏱️  [第一輪耗時回推 (第九節)] 單一 Epoch 耗時 {epoch_time:.1f} 秒，"
-                    f"預估 {total_epochs} Epochs 總訓練時間約 {est_hours:.2f} 小時。"
-                )
+                print(f"Estimated total training time for {total_epochs} epochs: {est_hours:.2f} h")
 
-    # 6. 載入最佳或最終模型進行 16 步完整驗證與 G1~G3 閘門檢查
     target_ckpt = best_ckpt_path if best_ckpt_path.exists() else last_ckpt_path
     if target_ckpt.exists():
         ckpt = torch.load(target_ckpt, map_location=device, weights_only=False)
         model.load_state_dict(ckpt["model"])
-        print(f"\n🏅 已載入模型權重: {target_ckpt} (Epoch {ckpt['epoch'] + 1})")
+        print(f"Loaded checkpoint: {target_ckpt} (epoch {ckpt['epoch'] + 1})")
 
     final_val_res = evaluate_clean(model, val_loader, device, t_eval=16, use_amp=use_amp)
     gate_report = run_gate_checks(final_val_res, t_max=t_max)
 
-    # 同時評估乾淨測試集 (T=1, T=8, T=16)
     test_res = evaluate_clean(model, loaders["test"], device, t_eval=16, use_amp=use_amp)
     gate_report["clean_test_acc_per_step"] = test_res["acc_per_step"]
     print(
-        f"🎯 [乾淨測試集 (Clean Test)] "
-        f"Acc(T=1) = {test_res['acc_per_step'][0]:.2f}% | "
-        f"Acc(T={t_max}) = {test_res['acc_per_step'][min(t_max - 1, 15)]:.2f}% | "
-        f"Acc(T=16) = {test_res['acc_per_step'][15]:.2f}%"
+        f"Clean Test Acc: T=1 {test_res['acc_per_step'][0]:.2f}% | "
+        f"T={t_max} {test_res['acc_per_step'][min(t_max - 1, 15)]:.2f}% | "
+        f"T=16 {test_res['acc_per_step'][15]:.2f}%"
     )
 
     report_path = exp_dir / "gate_check_report.json"
     report_path.write_text(json.dumps(gate_report, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"📝 閘門檢查與乾淨集結果已存至: {report_path}")
 
-    # 7. 若開啟 --export_npz，將 16 步完整預測與 δ_t 存成壓縮檔
     if args.export_npz:
         if fp_data is None:
-            print("⚠️ Smoke test 模式下略過 CIFAR-10-C .npz 匯出。")
+            print("Skipping CIFAR-10-C export in smoke-test mode.")
         else:
             npz_path = exp_dir / f"{run_name}_16steps.npz"
             export_eval_npz(
