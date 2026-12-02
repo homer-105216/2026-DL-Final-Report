@@ -1,0 +1,93 @@
+{
+  "dataset": "CIFAR-10 / CIFAR-10-C",
+  "split_file": "cifar10_train45k_val5k_seed0.npz",
+  "split_seed": 0,
+  "n_train": 45000,
+  "n_val": 5000,
+  "n_test": 10000,
+  "classes": [
+    "airplane",
+    "automobile",
+    "bird",
+    "cat",
+    "deer",
+    "dog",
+    "frog",
+    "horse",
+    "ship",
+    "truck"
+  ],
+  "mean": [
+    0.4913,
+    0.482,
+    0.4464
+  ],
+  "std": [
+    0.2471,
+    0.2436,
+    0.2615
+  ],
+  "corruption_id": {
+    "clean": 0,
+    "gaussian_noise": 1,
+    "shot_noise": 2,
+    "impulse_noise": 3,
+    "defocus_blur": 4,
+    "glass_blur": 5,
+    "motion_blur": 6,
+    "zoom_blur": 7,
+    "snow": 8,
+    "frost": 9,
+    "fog": 10,
+    "brightness": 11,
+    "contrast": 12,
+    "elastic_transform": 13,
+    "pixelate": 14,
+    "jpeg_compression": 15,
+    "speckle_noise": 16,
+    "gaussian_blur": 17,
+    "spatter": 18,
+    "saturate": 19
+  },
+  "test_corruptions": [
+    "gaussian_noise",
+    "shot_noise",
+    "impulse_noise",
+    "defocus_blur",
+    "glass_blur",
+    "motion_blur",
+    "zoom_blur",
+    "snow",
+    "frost",
+    "fog",
+    "brightness",
+    "contrast",
+    "elastic_transform",
+    "pixelate",
+    "jpeg_compression"
+  ],
+  "val_corruptions": [
+    "speckle_noise",
+    "gaussian_blur",
+    "spatter",
+    "saturate"
+  ],
+  "severities": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "sources": {
+    "cifar10": {
+      "url": "https://www.cs.toronto.edu/~kriz/cifar-10-python.tar.gz",
+      "md5": "c58f30108f718f92721af3b95e74349a"
+    },
+    "cifar10c": {
+      "url": "https://zenodo.org/records/2535967/files/CIFAR-10-C.tar?download=1",
+      "md5": "56bf5dcef84df0e2308c6dcbcbbd8499"
+    }
+  },
+  "rules": "訓練不使用任何 CIFAR-10-C；超參數只用乾淨驗證集與 val_corruptions；test_corruptions 只在最終評估使用"
+}

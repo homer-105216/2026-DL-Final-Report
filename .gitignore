@@ -1,0 +1,22 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Datasets & splits (auto-downloaded / generated on first run)
+data/
+data_cache/
+splits/
+
+# Model checkpoints & exported evaluation tensors
+checkpoints/
+*.pt
+*.pth
+*.npz
+*.tar
+*.tar.gz
+
+# Generated outputs & OS files
+figures/
+.DS_Store
+Thumbs.db
